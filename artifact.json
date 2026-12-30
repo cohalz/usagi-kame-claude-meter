@@ -1,0 +1,12 @@
+{
+  "contract": "0.2.111",
+  "capabilities": {
+    "desktop": {},
+    "mcp": {
+      "servers": [
+        { "server": "host:claude-usage", "tools": ["get_usage"] }
+      ]
+    },
+    "ui": { "claims": "all" }
+  }
+}

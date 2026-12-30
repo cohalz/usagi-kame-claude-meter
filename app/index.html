@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>うさぎとかめメーター</title>
+<meta name="claude:search" content="Claude Code の5時間制限と週間制限を、右へ走るうさぎ（使ったトークン）とかめ（過ぎた時間）の競走で見せる横長の小さなメーター。ボタンで5時間と週間を切り替える。Mac アプリとして入れると最前面で画面の端に置ける。使用量ウィジェット、レートリミット表示、ペース確認。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["overlay"]}</script>
+<style>
+:root{--sky:#bfe6f7;--sky2:#eaf7e4;--hill:#a5d68a;--grass:#6fbb55;--lane:#5aa643;--ink:#17301a;--panel:#fffdf4;--line:#17301a33;--over:#b3261e;--even:#7a4b00;--ok:#14602b;--page:#f3f9ec;--fur:#fff;--fur2:#d9dde3;--edge:#4b5563}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--sky:#14264a;--sky2:#28466a;--hill:#24523f;--grass:#1f4a34;--lane:#173a29;--ink:#eef6ea;--panel:#101d33;--line:#ffffff33;--over:#ffb4a8;--even:#ffd98a;--ok:#a5ecb4;--page:#0d172a;--fur:#f4f6fa;--fur2:#b9c2d0;--edge:#2b3442}}
+:root[data-theme=dark]{--sky:#14264a;--sky2:#28466a;--hill:#24523f;--grass:#1f4a34;--lane:#173a29;--ink:#eef6ea;--panel:#101d33;--line:#ffffff33;--over:#ffb4a8;--even:#ffd98a;--ok:#a5ecb4;--page:#0d172a;--fur:#f4f6fa;--fur2:#b9c2d0;--edge:#2b3442}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 "Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:32px 16px}
+h1{font-size:32px;line-height:1.1;margin:0 0 20px}
+.strip{display:flex;height:104px;border-radius:12px;overflow:hidden;background:var(--panel);user-select:none;-webkit-user-select:none;cursor:default}
+.modes{display:flex;flex-direction:column;flex:none;width:62px}
+.modes button{flex:1;border:0;background:none;color:inherit;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
+.modes button+button{border-top:1px solid var(--line)}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+button:focus-visible{outline:3px solid #2b7de9;outline-offset:-3px}
+.scene{flex:1;display:flex;flex-direction:column;position:relative;background:linear-gradient(var(--sky),var(--sky2) 62%)}
+.scene>svg.hills{position:absolute;inset:auto 0 0;width:100%;height:62px}
+.info{position:relative;display:flex;align-items:center;gap:12px;height:30px;padding:0 4px 0 10px;font-size:13px;line-height:1;white-space:nowrap}
+.info b{font-size:16px;font-variant-numeric:tabular-nums}
+.info span{overflow:hidden;text-overflow:ellipsis}
+#verdict{margin-left:auto;flex:none;font-weight:700}
+#verdict[data-tone=over]{color:var(--over)}#verdict[data-tone=even]{color:var(--even)}#verdict[data-tone=ok]{color:var(--ok)}
+#more{flex:none;width:28px;height:28px;border:0;border-radius:6px;background:none;color:inherit;font-size:16px;cursor:pointer}
+#more:hover{background:var(--line)}
+.course{position:relative;flex:1;margin:0 26px 0 6px}
+.tick{position:absolute;bottom:2px;height:40px;border-left:2px dotted var(--line)}
+.goal{position:absolute;right:-22px;bottom:4px;width:24px;height:60px}
+.runner{position:absolute;left:0;width:48px;transition:left .8s ease-out}
+#rabbit{bottom:22px;height:38px}#turtle{bottom:2px;height:27px}
+.runner svg{display:block;width:100%;height:100%;overflow:visible}
+.go #rabbit svg{animation:hop .4s ease-in-out 6}.go #turtle svg{animation:walk .6s ease-in-out 4}
+@keyframes hop{50%{transform:translateY(-7px) rotate(-5deg)}}
+@keyframes walk{50%{transform:translateY(-1px) rotate(-3deg)}}
+@media(prefers-reduced-motion:reduce){.runner{transition:none}.runner svg{animation:none!important}}
+.message{position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 14px;background:var(--panel);font-size:14px;line-height:1.4}
+.message[hidden]{display:none}
+.message p{margin:0;flex:1}
+.main{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--ink);color:var(--panel);font:700 15px/1.2 inherit;font-family:inherit;cursor:pointer}
+ul{padding-left:1.3em}
+.app main{max-width:none;height:100%;padding:0}
+.app h1,.app .about{display:none}
+.app .strip{border-radius:0}
+/* ドラッグ領域は許可の画面へのクリックも奪うので、許可が済んでから付ける */
+.floating .strip{app-region:drag;-webkit-app-region:drag}
+.floating button{app-region:no-drag;-webkit-app-region:no-drag}
+.web #more{display:none}.web #verdict{margin-right:8px}symbol{overflow:visible}
+@media(max-width:520px){.time{display:none}.info{gap:8px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="s-rabbit" viewBox="0 0 48 38">
+    <g stroke="var(--edge,#4b5563)" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="5" cy="22" r="4" fill="var(--fur,#fff)"/>
+      <path d="M12 30 3 35.500h9l7-4zM29 30l8 5.500h5l-7-8z" fill="var(--fur2,#d9dde3)"/>
+      <path d="M31 13C24 9 14 1 17 0c5-1 15 6 18 12z" fill="var(--fur2,#d9dde3)"/>
+      <path d="M6 24c0-8 8-12 16-11 5 .5 8 2 11 4l3 7c-2 6-9 9-17 9S6 31 6 24z" fill="var(--fur,#fff)"/>
+      <path d="M33 11C28 6 22-2 26-2c5 0 11 7 12 13z" fill="var(--fur,#fff)"/>
+      <path d="M29 17c0-5 4-8 9-8s9 4 9 8-4 7-9 7-9-2-9-7z" fill="var(--fur,#fff)"/>
+    </g>
+    <path d="M33 8C30 5 27 1 27.500.5 30 1 34 5 35.500 9z" fill="#f4a3b5"/>
+    <circle cx="40" cy="15" r="1.700" fill="#1f2937"/><circle cx="46.500" cy="17" r="1.300" fill="#e0607e"/>
+    <path d="M8 27c3 5 14 6 22 3-5 4-20 5-22-3z" fill="var(--fur2,#d9dde3)"/>
+  </symbol>
+  <symbol id="s-turtle" viewBox="0 0 48 27">
+    <g stroke="#28442a" stroke-width="1.400" stroke-linejoin="round">
+      <path d="M4 20 0 23l7 1zM9 20l-2 6h7l2-5zM28 20l2 6h7l-3-7z" fill="#b9cf5e"/>
+      <path d="M33 19c3 0 4-4 5-7 1-4 9-4 9 1 0 4-4 4-5 6-1 3-4 4-8 4z" fill="#cfe077"/>
+      <path d="M4 21C4 8 12 2 20 2s16 6 16 19z" fill="#c9772d"/>
+      <path d="M3 20h34v3H3z" fill="#f0c36b"/>
+      <path d="m15 8 5-3 5 3v6l-5 3-5-3zM15 14l-7 3M25 14l7 3M20 17v3" fill="#e39a4a"/>
+    </g>
+    <circle cx="43" cy="12" r="1.500" fill="#1f2937"/>
+  </symbol>
+</svg>
+<main>
+  <h1>うさぎとかめメーター</h1>
+  <div class="strip" id="strip">
+    <div class="modes" role="group" aria-label="表示する制限">
+      <button id="m-five" data-mode="five">5時間</button>
+      <button id="m-week" data-mode="week">週間</button>
+    </div>
+    <div class="scene">
+      <svg class="hills" viewBox="0 0 400 62" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 22C60 0 110 6 170 18S300 2 400 16v46H0z" fill="var(--hill)"/>
+        <path d="M0 30h400v32H0z" fill="var(--grass)"/><path d="M0 48h400v14H0z" fill="var(--lane)"/>
+      </svg>
+      <div class="info">
+        <span>トークン残り <b id="tok">–</b></span>
+        <span>時間残り <b id="tim">–</b> <span class="time" id="dur"></span></span>
+        <span id="verdict" role="status"></span>
+        <button id="more" aria-label="メニュー">⋯</button>
+      </div>
+      <div class="course" id="course">
+        <svg class="goal" viewBox="0 0 24 60" aria-hidden="true"><path d="M4 2v56" stroke="var(--ink)" stroke-width="2.500"/><path d="M5 3h18v15H5z" fill="#fff"/><path d="M5 3h6v5H5zM17 3h6v5h-6zM11 8h6v5h-6zM5 13h6v5H5zM17 13h6v5h-6z" fill="#1f2937"/></svg>
+        <div class="runner" id="rabbit" role="img"><svg><use href="#s-rabbit"/></svg></div>
+        <div class="runner" id="turtle" role="img"><svg><use href="#s-turtle"/></svg></div>
+      </div>
+      <div class="message" id="message" hidden><p id="msg"></p><button class="main" id="act"></button></div>
+    </div>
+  </div>
+  <div class="about">
+    <p id="sample">上の数字は見本です。アプリとして入れると、自分の使用量に変わります。</p>
+    <button class="main" id="install" hidden></button>
+    <ul>
+      <li>うさぎは使ったトークン、かめは過ぎた時間。どちらも右のゴールへ進みます。</li>
+      <li>うさぎが前にいれば使いすぎ、かめが前にいれば余裕があります。</li>
+      <li>使用量は、この Mac のローカル MCP サーバー（claude-usage）から3分ごとに読みます。</li>
+    </ul>
+  </div>
+</main>
+<script src="usage.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id), root = document.documentElement;
+  const EVERY = 3 * 60e3, STALE = 10 * 60e3;
+  const SERVER = "host:claude-usage", TOOL = "get_usage";
+  // 毎回同じ値を渡す（変えると窓が作り直され、再読み込みが続く）
+  const WINDOW = { frame: false, alwaysOnTop: true, dragHeight: 0, hasShadow: true, roundedCorners: true, resizable: true, maximizable: false, fullscreenable: false, width: 560, height: 104, minWidth: 400, minHeight: 104, maxWidth: 1400 };
+  // 許可の画面が収まる、枠のある普通の窓
+  const SETUP = { resizable: true, width: 640, height: 480, minWidth: 400, minHeight: 300 };
+  const CONSENT = "mcp:host:claude-usage";
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+  let mode = store.get("mode") === "week" ? "week" : "five";
+  let desktop = null, mcp = null, consent = null, data = null, readAt = 0, triedAt = 0, reading = false, stopped = false, failure = "";
+
+  for (const p of [0.25, 0.5, 0.75]) {
+    const t = document.createElement("i");
+    t.className = "tick"; t.style.left = `calc((100% - 48px) * ${p} + 47px)`;
+    $("course").prepend(t);
+  }
+
+  function run() { // 値が変わったときだけ数秒走らせる（常時動かすと電池を使う）
+    $("strip").classList.remove("go"); void $("strip").offsetWidth; $("strip").classList.add("go");
+  }
+  function say(text, label, action) {
+    $("message").hidden = !text;
+    $("msg").textContent = text || "";
+    $("act").hidden = !label; $("act").textContent = label || ""; $("act").onclick = action || null;
+  }
+  function draw() {
+    for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === mode);
+    if (!data) return;
+    const now = Date.now(), r = Usage.race(mode, data[mode], now);
+    if (!r) { $("tok").textContent = $("tim").textContent = "–"; $("dur").textContent = ""; $("verdict").textContent = "データなし"; return; }
+    const tok = 100 - Math.round(r.rabbit * 100), tim = 100 - Math.round(r.turtle * 100), v = Usage.verdict(r);
+    $("tok").textContent = tok + "%"; $("tim").textContent = tim + "%";
+    $("dur").textContent = r.leftMs === null ? "" : Usage.duration(r.leftMs);
+    const old = readAt && now - readAt > STALE;
+    $("verdict").textContent = old ? `${Math.floor((now - readAt) / 60e3)}分前の値` : v.text;
+    $("verdict").dataset.tone = old ? "even" : v.tone;
+    $("verdict").title = failure;
+    for (const [id, p, label] of [["rabbit", r.rabbit, `うさぎ: トークンを${100 - tok}%使用`], ["turtle", r.turtle, `かめ: 時間が${100 - tim}%経過`]]) {
+      $(id).style.left = `calc((100% - 48px) * ${p})`; $(id).setAttribute("aria-label", label);
+    }
+    return r;
+  }
+  function setMode(m) { mode = m; store.set("mode", m); draw(); run(); }
+  for (const b of document.querySelectorAll("[data-mode]")) b.onclick = () => setMode(b.dataset.mode);
+
+  function explain(e) { // 直し方が違うものは、文言を分ける
+    switch (e && e.code) {
+      case "server_not_connected": case "server_not_found": return "claude-usage が動いていません。Claude アプリを再起動してください。";
+      case "not_in_manifest": case "approval_required": case "cancelled": case "consent_required": return "使用量の読み取り（claude-usage）が許可されていません。";
+      case "blocked_by_policy": case "held_export": case "not_granted": case "capability_disabled": return "この環境ではローカル MCP を使えません。";
+      case "tool_error": return e.message || "使用量を読めませんでした";
+      default: return "使用量を読めませんでした" + (e && e.code ? `（${e.code}）` : "");
+    }
+  }
+  async function read() {
+    if (reading || stopped) return;
+    reading = true; triedAt = Date.now();
+    try {
+      if (!mcp) throw { code: "capability_disabled" };
+      const u = (await mcp.callTool(SERVER, TOOL, {}, { cache: false })).payload;
+      if (!u || !(u.five || u.week) || !Number.isFinite(u.readAt)) throw { code: "tool_error", message: "使用量の形式が違います" };
+      const next = { five: u.five, week: u.week }, changed = JSON.stringify(next) !== JSON.stringify(data);
+      data = next; readAt = u.readAt; failure = "";
+      say(""); draw(); if (changed) run();
+    } catch (e) {
+      console.error(e);
+      failure = explain(e);
+      // 待っても直らないものは自動で繰り返さない（許可の画面が何度も出るのも防ぐ）
+      stopped = !["tool_error", "server_unavailable", "upstream_error", "rate_limited"].includes(e && e.code);
+      if (!data || stopped) say(failure, "もう一度読む", () => { stopped = false; say("使用量を読んでいます…"); withRoom(read); });
+    } finally { reading = false; }
+  }
+
+  async function place() { // 前回の位置へ戻す。その画面が無ければ右下に置く
+    const b = store.get("bounds");
+    if (b) {
+      const seen = (await desktop.screen.getAllDisplays()).some(({ workArea: a }) =>
+        b.x + b.width / 2 > a.x && b.x + b.width / 2 < a.x + a.width && b.y >= a.y && b.y + b.height <= a.y + a.height + 1);
+      if (seen) return desktop.window.setBounds(b);
+    }
+    return desktop.window.place({ anchor: "bottom_right", margin: 16 });
+  }
+  let floating = false;
+  async function float() {
+    const res = await desktop.window.setOptions(WINDOW);
+    if (res.reloading) return true; // このあとページが読み直される
+    if (res.applied !== "now") return;
+    await desktop.window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    await place();
+    floating = true;
+    root.classList.add("floating");
+  }
+  async function rememberBounds() {
+    if (!floating || document.hidden) return;
+    const b = await desktop.window.getBounds();
+    if (b.height !== WINDOW.height) return; // 許可のために広げている間は覚えない
+    if (JSON.stringify(b) !== JSON.stringify(store.get("bounds"))) store.set("bounds", b);
+  }
+
+  // 許可の画面が出るかもしれない間だけ、窓を広げてドラッグ領域を外す
+  async function withRoom(work) {
+    if (!floating) return work();
+    root.classList.remove("floating");
+    await desktop.window.place({ pin: "bottom_left", height: SETUP.height }).catch(console.error);
+    try { await work(); } finally {
+      await desktop.window.place({ pin: "bottom_left", height: WINDOW.height }).catch(console.error);
+      root.classList.add("floating");
+    }
+  }
+  const consentState = () => (consent ? consent.state(CONSENT).catch(() => "unavailable") : Promise.resolve("unavailable"));
+
+  let asking = false, starting = false;
+  async function start() {
+    if (asking || starting) return;
+    starting = true;
+    try {
+      const [overlay, usage] = await Promise.all([desktop.permissions.state("overlay"), consentState()]);
+      if (overlay === "prompt" || usage === "prompt") {
+        const res = await desktop.window.setOptions(SETUP).catch(console.error);
+        if (res && res.reloading) return;
+        say("最前面での表示と、使用量の読み取りを許可してください。確認の画面が続けて出ます。", "許可して始める", ask);
+        return;
+      }
+      if (overlay === "granted" && !floating && await float().catch(console.error)) return;
+      if (!data && !stopped) say("使用量を読んでいます…");
+      if (Date.now() - triedAt > 30e3) read();
+    } finally { starting = false; }
+  }
+  async function ask() { // 2 つの確認を 1 つずつ出す。断られても続ける
+    if (asking) return;
+    asking = true;
+    say("確認の画面で許可してください…");
+    try {
+      if (await desktop.permissions.state("overlay") === "prompt") await desktop.permissions.request(["overlay"]).catch(console.error);
+      if (await consentState() === "prompt") await consent.request([CONSENT]).catch(console.error);
+    } finally { asking = false; }
+    await start();
+  }
+
+  $("more").onclick = () => {
+    const corner = (label, anchor) => ({ label, click: () => desktop.window.place({ anchor, margin: 16 }).catch(console.error) });
+    desktop.Menu.popup([
+      { label: "今すぐ更新", click: () => { stopped = false; read(); } },
+      { type: "separator" },
+      corner("左上に置く", "top_left"), corner("右上に置く", "top_right"),
+      corner("左下に置く", "bottom_left"), corner("右下に置く", "bottom_right"),
+      { type: "separator" },
+      { label: "許可の設定…", click: () => desktop.permissions.manage().then(start).catch(console.error) },
+    ]).catch(console.error);
+  };
+
+  function icon() { // 空と草地の上にうさぎを描いた 256px のアイコン
+    const inner = $("s-rabbit").innerHTML;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#8fd3f0"/><path d="M0 44c18-8 44-8 64 0v6a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50z" fill="#6fbb55"/><g transform="translate(6 13) scale(1.08)">${inner}</g></svg>`;
+    return new Promise((ok, ng) => {
+      const img = new Image();
+      img.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; c.getContext("2d").drawImage(img, 0, 0, 256, 256); ok(c.toDataURL("image/png")); };
+      img.onerror = ng;
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
+  }
+
+  async function offerInstall() {
+    const show = (s) => {
+      const open = s === "installed" && desktop.install.open;
+      if (s === "opened" || s === "cancelled") return;
+      $("install").hidden = !(open || s === "available");
+      $("install").textContent = open ? "アプリを開く" : "Mac アプリとして入れる";
+      $("install").onclick = () => desktop.install[open ? "open" : "request"]().then(show, console.error);
+    };
+    if (desktop && desktop.install) show(await desktop.install.state());
+  }
+
+  // アプリの外では見本を出す
+  root.classList.add("web");
+  data = { five: { used: 62, resetsAt: Date.now() + 2.5 * 3600e3 }, week: { used: 36, resetsAt: Date.now() + 3 * 86400e3 } };
+  draw();
+
+  (async () => {
+    desktop = window.claude && window.claude.use ? await window.claude.use("desktop") : null;
+    mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null;
+    consent = window.claude && window.claude.use ? await window.claude.use("permissions") : null;
+    if (!desktop || !desktop.window) return offerInstall();
+    root.classList.replace("web", "app");
+    data = null;
+    for (const id of ["tok", "tim"]) $(id).textContent = "–";
+    $("dur").textContent = $("verdict").textContent = "";
+    icon().then((png) => desktop.app.dock.setIcon(png)).catch(console.error);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) start().catch(console.error); });
+    setInterval(() => {
+      const r = draw();
+      // リセットを過ぎたら 3 分を待たず、30 秒おきに読み直す
+      if (triedAt && Date.now() - triedAt > (r && r.expired ? 30e3 : EVERY)) read();
+      rememberBounds().catch(console.error);
+    }, 5e3);
+    await start();
+  })().catch((e) => { console.error(e); say(e.message); });
+}
+</script>
+</body>
+</html>

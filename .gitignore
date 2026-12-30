@@ -1,0 +1,10 @@
+# 手元だけの設定
+.claude/
+.env*
+
+# Claude アプリの設定とバックアップ（APIキーを含むことがある）
+claude_desktop_config*.json*
+*.bak*
+
+.DS_Store
+node_modules/
