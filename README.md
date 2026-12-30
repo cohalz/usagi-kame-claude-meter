@@ -1,5 +1,12 @@
 # うさぎとかめメーター
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/meter-still-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/meter-still-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/meter-dark.webp">
+  <img src="docs/meter-light.webp" width="560" alt="うさぎとかめが右へ走り、トークン残り38%、時間残り50%で、うさぎがかめの前に出て「使いすぎ 12pt」と表示されている">
+</picture>
+
 Claude Code の利用制限に対して、今のペースが速すぎないかを、うさぎとかめの競走で見せる Mac 用の小さなメーターです。
 
 - **うさぎ**: 使ったトークンの割合
